@@ -92,8 +92,10 @@ def predict_data(data: dict):
 
 def explain_data(data: dict):
     frame = make_frame(data)
+
     preprocessor = model.named_steps["preprocessor"]
     classifier = model.named_steps["model"]
+
     transformed = preprocessor.transform(frame)
     feature_names = list(preprocessor.get_feature_names_out())
 
@@ -106,18 +108,30 @@ def explain_data(data: dict):
     else:
         values = values[0]
 
+    # Match every SHAP feature with the correct original input value
+    original_values = {
+        feature: data.get(feature)
+        for feature in feature_names
+    }
+
     explanation = pd.DataFrame({
         "feature": feature_names,
-        "value": frame.iloc[0].values,
+        "value": [original_values.get(feature) for feature in feature_names],
         "shap_value": values.astype(float),
     })
+
     explanation["importance"] = explanation["shap_value"].abs()
+
     explanation["impact"] = np.where(
         explanation["shap_value"] >= 0,
         "Increases default risk",
         "Decreases default risk",
     )
-    explanation = explanation.sort_values("importance", ascending=False).head(5)
+
+    explanation = explanation.sort_values(
+        "importance",
+        ascending=False
+    ).head(5)
 
     return explanation.to_dict(orient="records")
 
